@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Galeria de Fotos</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <style>
+      .gallery-img {
+        width: 100%;
+        height: 200px;
+        object-fit: cover;
+        cursor: pointer;
+        transition: box-shadow 0.2s;
+      }
+      @media (max-width: 576px) {
+        .gallery-img {
+          height: 120px;
+        }
+      }
+      .download-btn {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        z-index: 2;
+        padding: 6px 10px;
+        font-size: 1rem;
+      }
+      .gallery-item {
+        position: relative;
+        margin-bottom: 10px;
+      }
+      /* Tela cheia customizada */
+      #fullscreenViewer {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background: rgba(0,0,0,0.95);
+        z-index: 9999;
+        justify-content: center;
+        align-items: center;
+        flex-direction: column;
+        padding: 10px;
+      }
+      #fullscreenViewer.active {
+        display: flex;
+      }
+      #fullscreenImg {
+        max-width: 95vw;
+        max-height: 70vh;
+        border-radius: 10px;
+        box-shadow: 0 0 30px #000;
+      }
+      @media (max-width: 576px) {
+        #fullscreenImg {
+          max-width: 98vw;
+          max-height: 50vh;
+        }
+        #fullscreenDownload {
+          bottom: 20px;
+          right: 20px;
+        }
+        #arrowLeft, #arrowRight {
+          font-size: 2rem;
+          padding: 0 10px;
+        }
+        #closeFullscreen {
+          top: 10px;
+          right: 10px;
+          font-size: 1.5rem;
+          padding: 6px 10px;
+        }
+      }
+      .fullscreen-arrow {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        font-size: 3rem;
+        color: #fff;
+        background: rgba(0,0,0,0.3);
+        border: none;
+        z-index: 10001;
+        cursor: pointer;
+        padding: 0 20px;
+        border-radius: 50%;
+      }
+      #arrowLeft { left: 30px; }
+      #arrowRight { right: 30px; }
+      #closeFullscreen {
+        position: absolute;
+        top: 30px;
+        right: 30px;
+        font-size: 2rem;
+        color: #fff;
+        background: rgba(0,0,0,0.3);
+        border: none;
+        z-index: 10001;
+        cursor: pointer;
+        padding: 10px 15px;
+        border-radius: 50%;
+      }
+      #fullscreenDownload {
+        position: absolute;
+        bottom: 40px;
+        right: 40px;
+        z-index: 10001;
+      }
+    </style>
+  </head>
+  <body class="bg-light">
+    <div
+      id="preloader"
+      class="d-flex justify-content-center align-items-center"
+      style="height: 80vh;"
+    >
+      <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Carregando...</span>
+      </div>
+    </div>
+    <footer
+      class="bg-white border-top py-2 text-center"
+      id="galleryFooter"
+      style="display:none;"
+    >
+      <span id="totalFotos">Total de fotos: 0</span>
+    </footer>
+    <div class="container py-4" id="galleryContainer" style="display:none;">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Galeria de Fotos</h2>
+        <div>
+          <span class="me-2">Layout:</span>
+          <div
+            id="gridIcons"
+            class="btn-group"
+            role="group"
+            aria-label="Layout da galeria"
+          >
+            <button
+              type="button"
+              class="btn btn-outline-primary"
+              data-cols="3"
+              title="3 por linha"
+            >
+              <i class="bi bi-grid-3x3-gap"></i>
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline-primary"
+              data-cols="4"
+              title="4 por linha"
+            >
+              <i class="bi bi-grid-3x3"></i>
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline-primary"
+              data-cols="6"
+              title="6 por linha"
+            >
+              <i class="bi bi-grid"></i>
+            </button>
+          </div>
+          <label
+            for="uploadInput"
+            class="btn btn-outline-success ms-2"
+            title="Enviar imagem"
+          >
+            <i class="bi bi-cloud-upload"></i>
+          </label>
+          <input
+            type="file"
+            id="uploadInput"
+            multiple
+            accept="image/*"
+            style="display:none;"
+          />
+        </div>
+      </div>
+      <div id="galleryRow" class="row g-3">
+        <!-- Imagens serão inseridas aqui -->
+      </div>
+      <!-- Visualização em tela cheia -->
+      <div id="fullscreenViewer">
+        <button id="arrowLeft" class="fullscreen-arrow" title="Anterior">
+          <i class="bi bi-chevron-left"></i>
+        </button>
+        <img id="fullscreenImg" src="" alt="Foto" />
+        <button id="arrowRight" class="fullscreen-arrow" title="Próxima">
+          <i class="bi bi-chevron-right"></i>
+        </button>
+        <button id="closeFullscreen" title="Fechar">
+          <i class="bi bi-x-lg"></i>
+        </button>
+        <a id="fullscreenDownload" href="#" download class="btn btn-primary"
+          ><i class="bi bi-download"></i> Download</a
+        >
+      </div>
+    </div>
+
+    <!-- Modal para maximizar foto -->
+    <div
+      class="modal fade"
+      id="photoModal"
+      tabindex="-1"
+      aria-labelledby="photoModalLabel"
+      aria-hidden="true"
+    >
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="photoModalLabel">Foto</h5>
+            <button
+              type="button"
+              class="btn-close"
+              data-bs-dismiss="modal"
+              aria-label="Close"
+            ></button>
+          </div>
+          <div class="modal-body text-center">
+            <img id="modalImg" src="" alt="Foto" class="img-fluid" />
+          </div>
+          <div class="modal-footer">
+            <a id="modalDownload" href="#" download class="btn btn-primary"
+              >Download</a
+            >
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Supabase JS -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.7/dist/umd/supabase.min.js"></script>
+    <script>
+      window.addEventListener('DOMContentLoaded', () => {
+        // Configuração Supabase
+        const SUPABASE_URL = 'https://olaojlxfnofqtxdnjema.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9sYW9qbHhmbm9mcXR4ZG5qZW1hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQ3MDI1MzcsImV4cCI6MjA4MDI3ODUzN30.2DeiGBF1d_Ma4pgy921yugzjbDomr7iIAo76pYy9xtE';
+        const BUCKET_NAME = 'galeria';
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        let images = [];
+        const galleryRow = document.getElementById('galleryRow');
+        let gridCols = 3;
+        const gridIcons = document.getElementById('gridIcons');
+        const uploadInput = document.getElementById('uploadInput');
+
+        // Tela cheia
+        const fullscreenViewer = document.getElementById('fullscreenViewer');
+        const fullscreenImg = document.getElementById('fullscreenImg');
+        const arrowLeft = document.getElementById('arrowLeft');
+        const arrowRight = document.getElementById('arrowRight');
+        const closeFullscreen = document.getElementById('closeFullscreen');
+        const fullscreenDownload = document.getElementById('fullscreenDownload');
+        let currentIndex = 0;
+
+        function renderGallery() {
+          galleryRow.innerHTML = '';
+          const cols = gridCols;
+          images.forEach((img, idx) => {
+            // Responsivo: usa breakpoints do Bootstrap
+            let colClass = '';
+            if (gridCols === 3) {
+              colClass = 'col-12 col-sm-6 col-md-4 gallery-item';
+            } else if (gridCols === 4) {
+              colClass = 'col-12 col-sm-6 col-md-3 gallery-item';
+            } else if (gridCols === 6) {
+              colClass = 'col-6 col-sm-4 col-md-2 gallery-item';
+            } else {
+              colClass = `col-md-${12/cols} gallery-item`;
+            }
+            const col = document.createElement('div');
+            col.className = colClass;
+            col.innerHTML = `
+              <button class="btn btn-sm btn-secondary download-btn" title="Download" onclick="downloadImage(${idx})">
+                <i class="bi bi-download"></i>
+              </button>
+              <img src="${img}" class="gallery-img rounded shadow-sm" onclick="openFullscreen(${idx})" alt="Foto ${idx+1}">
+            `;
+            galleryRow.appendChild(col);
+          });
+          // Atualiza rodapé
+          const totalFotos = document.getElementById('totalFotos');
+          if (totalFotos) {
+            totalFotos.textContent = `Total de fotos: ${images.length}`;
+            document.getElementById('galleryFooter').style.display = '';
+          }
+        }
+
+        // Buscar imagens reais do Supabase
+        // Busca recursiva para arquivos em subpastas
+        async function fetchSupabaseImages() {
+          const { data, error } = await supabaseClient.storage.from(BUCKET_NAME).list('', { limit: 100, offset: 0 });
+          if (error) {
+            console.error('Erro ao listar imagens:', error);
+            return;
+          }
+          console.log('Arquivos retornados do Supabase:', data);
+          for (const file of data) {
+            if (file.name) {
+              const { data: urlData } = supabaseClient.storage.from(BUCKET_NAME).getPublicUrl(file.name);
+              console.log('Arquivo:', file.name, 'URL:', urlData && urlData.publicUrl);
+              if (urlData && urlData.publicUrl) {
+                images.push(urlData.publicUrl);
+              }
+            }
+          }
+        }
+
+        // Inicializar galeria com imagens do Supabase
+        async function preloadImages(urls) {
+          // Retorna uma Promise que resolve quando todas as imagens carregam
+          return Promise.all(urls.map(url => new Promise(resolve => {
+            const img = new Image();
+            img.onload = img.onerror = () => resolve();
+            img.src = url;
+          })));
+        }
+
+        async function initSupabaseGallery() {
+          images = [];
+          await fetchSupabaseImages();
+          // Preloader: aguarda todas as imagens carregarem
+          await preloadImages(images);
+          const preloader = document.getElementById('preloader');
+          if (preloader) preloader.remove();
+          document.getElementById('galleryContainer').style.display = '';
+          renderGallery();
+        }
+        initSupabaseGallery();
+
+        // Seleção de layout por ícones
+        gridIcons.querySelectorAll('button').forEach(btn => {
+          btn.addEventListener('click', function() {
+            gridIcons.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            gridCols = parseInt(btn.getAttribute('data-cols'));
+            renderGallery();
+          });
+        });
+        // Ativar ícone padrão
+        gridIcons.querySelector('button[data-cols="3"]').classList.add('active');
+
+        // Upload para Supabase
+        uploadInput.addEventListener('change', async function(e) {
+          const files = Array.from(e.target.files);
+          for (const file of files) {
+            // Nome único para evitar sobrescrever
+            const fileName = `${Date.now()}_${file.name}`;
+            const { error } = await supabaseClient.storage.from(BUCKET_NAME).upload(fileName, file, {
+              cacheControl: '3600',
+              upsert: false
+            });
+            if (error) {
+              alert('Erro ao enviar imagem: ' + error.message);
+            }
+          }
+          uploadInput.value = '';
+          // Atualizar galeria após upload
+          await initSupabaseGallery();
+        });
+
+        // Abrir imagem em tela cheia
+        window.openFullscreen = function(idx) {
+          currentIndex = idx;
+          showFullscreenImage();
+          fullscreenViewer.classList.add('active');
+          document.body.style.overflow = 'hidden';
+        }
+
+        function showFullscreenImage() {
+          fullscreenImg.src = images[currentIndex];
+          fullscreenDownload.href = images[currentIndex];
+          fullscreenDownload.download = `foto_${currentIndex+1}.jpg`;
+        }
+
+        arrowLeft.onclick = function() {
+          currentIndex = (currentIndex - 1 + images.length) % images.length;
+          showFullscreenImage();
+        }
+        arrowRight.onclick = function() {
+          currentIndex = (currentIndex + 1) % images.length;
+          showFullscreenImage();
+        }
+        closeFullscreen.onclick = function() {
+          fullscreenViewer.classList.remove('active');
+          document.body.style.overflow = '';
+        }
+        // Fechar com ESC
+        document.addEventListener('keydown', function(e) {
+          if (fullscreenViewer.classList.contains('active')) {
+            if (e.key === 'Escape') closeFullscreen.onclick();
+            if (e.key === 'ArrowLeft') arrowLeft.onclick();
+            if (e.key === 'ArrowRight') arrowRight.onclick();
+          }
+        });
+
+        // Download direto do Supabase (link público)
+        window.downloadImage = function(idx) {
+          const a = document.createElement('a');
+          a.href = images[idx];
+          a.download = '';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        }
+      });
+    </script>
+    <!-- Ícones Bootstrap -->
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"
+    />
+  </body>
+</html>
